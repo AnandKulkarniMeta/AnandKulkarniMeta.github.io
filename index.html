@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Anand Kulkarni Portfolio</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --accent:    #2dd4bf;   /* bright teal — pops on dark */
+      --bg:        #0a0f0e;   /* near-black with a green tint */
+      --text-main: #e8f5f3;   /* off-white, easy on eyes */
+      --text-sub:  #6b9e97;   /* muted teal for secondary text */
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    #hex-bg { position: fixed; inset: 0; z-index: 0; }
+    svg#hexSvg { width: 100vw; height: 100vh; display: block; }
+
+    .content {
+      position: relative; z-index: 10;
+      height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center; padding: 2rem;
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 300;
+      font-size: clamp(0.7rem, 1.3vw, 0.9rem);
+      letter-spacing: 0.4em;
+      text-transform: uppercase;
+      color: var(--text-sub);
+      margin-bottom: 1.2rem;
+      opacity: 0;
+      animation: fadeUp 0.9s ease 0.3s forwards;
+    }
+
+    h1 {
+      font-family: 'Playfair Display', serif;
+      font-weight: 400;
+      font-style: italic;
+      font-size: clamp(3rem, 7.5vw, 7rem);
+      line-height: 1.05;
+      color: var(--text-main);
+      letter-spacing: -0.02em;
+      opacity: 0;
+      animation: fadeUp 0.9s ease 0.55s forwards;
+    }
+
+    h1 strong {
+      font-style: normal;
+      font-weight: 700;
+      color: var(--accent);
+      display: block;
+    }
+
+    .divider {
+      width: 48px; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      margin: 2.2rem auto;
+      opacity: 0;
+      animation: fadeUp 0.9s ease 0.8s forwards;
+    }
+
+    .sub {
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 300;
+      font-size: clamp(0.8rem, 1.4vw, 1.05rem);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--text-sub);
+      opacity: 0;
+      animation: fadeUp 0.9s ease 1s forwards;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="hex-bg">
+    <svg id="hexSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+
+  <div class="content">
+    <p class="eyebrow">Welcome</p>
+    <h1>Hello, this is my<strong>Portfolio</strong></h1>
+    <div class="divider"></div>
+    <p class="sub">Website coming soon.</p>
+  </div>
+
+  <script>
+    var svg = document.getElementById('hexSvg');
+
+    var HEX_R      = 38;
+    var HEX_GAP    = 3;
+    var EXTRA_COLS = 4;
+    var EXTRA_ROWS = 4;
+
+    // Mouse ripple
+    var MOUSE_R    = 170;
+    var LIFT_PX    = 20;
+    var LIFT_EXP   = 3.2;
+    var GLOW_BOOST = 0.6;
+    var DECAY      = 0.07;
+
+    // Flicker
+    var flickTime  = 0;
+
+    var mouseX = -9999;
+    var mouseY = -9999;
+    window.addEventListener('mousemove', function(e) {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    });
+
+    function makeHexPoints(r) {
+      var pts = [];
+      for (var i = 0; i < 6; i++) {
+        var a = Math.PI / 180 * (60 * i - 30);
+        pts.push((r * Math.cos(a)) + ',' + (r * Math.sin(a)));
+      }
+      return pts.join(' ');
+    }
+
+    function radialDist(col, row, totalCols, totalRows) {
+      var nx = (col - totalCols / 2) / (totalCols / 2);
+      var ny = (row - totalRows / 2) / (totalRows / 2);
+      return Math.sqrt(nx * nx + ny * ny);
+    }
+
+    // Dark theme: tiles are bright teal on dark bg
+    // base alpha low so dark bg shows; tiles glow on hover
+    function tileColor(d) {
+      var t     = Math.max(0, 1 - d * 1.0);
+      var alpha = Math.pow(t, 1.6) * 0.55;  // max ~0.55, very transparent at edges
+      // Colour: centre = bright teal (45,212,191), edge = dark teal (13,60,55)
+      var cr = Math.round(13  + (45  - 13)  * t);
+      var cg = Math.round(60  + (212 - 60)  * t);
+      var cb = Math.round(55  + (191 - 55)  * t);
+      return { cr: cr, cg: cg, cb: cb, alpha: alpha };
+    }
+
+    var tiles = [];
+
+    function build() {
+      svg.innerHTML = '';
+      tiles = [];
+
+      var W     = window.innerWidth;
+      var H     = window.innerHeight;
+      var stepX = HEX_R * Math.sqrt(3);
+      var stepY = HEX_R * 1.5;
+      var cols  = Math.ceil(W / stepX) + EXTRA_COLS;
+      var rows  = Math.ceil(H / stepY) + EXTRA_ROWS;
+      var offX  = (W - (cols - 1) * stepX) / 2;
+      var offY  = (H - (rows - 1) * stepY) / 2;
+
+      var basePoints = makeHexPoints(HEX_R - HEX_GAP / 2);
+
+      for (var row = 0; row < rows; row++) {
+        for (var col = 0; col < cols; col++) {
+          var cx  = offX + col * stepX + (row % 2 === 1 ? stepX / 2 : 0);
+          var cy  = offY + row * stepY;
+          var dd  = radialDist(col + (row % 2 === 1 ? 0.5 : 0), row, cols, rows);
+          var clr = tileColor(dd);
+
+          if (clr.alpha < 0.01) continue;
+
+          var poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+          poly.setAttribute('points', basePoints);
+          poly.setAttribute('fill',
+            'rgba(' + clr.cr + ',' + clr.cg + ',' + clr.cb + ',' + clr.alpha.toFixed(3) + ')'
+          );
+
+          var grp = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          grp.setAttribute('transform', 'translate(' + cx + ',' + cy + ')');
+          grp.appendChild(poly);
+          svg.appendChild(grp);
+
+          tiles.push({
+            grp:    grp,
+            poly:   poly,
+            cx:     cx,
+            cy:     cy,
+            cr:     clr.cr,
+            cg:     clr.cg,
+            cb:     clr.cb,
+            alpha:  clr.alpha,
+            energy: 0,
+            // individual flicker params
+            flickPhase: Math.random() * Math.PI * 2,
+            flickSpeed: 0.6 + Math.random() * 1.1,
+            flickAmp:   0.06 + Math.random() * 0.14
+          });
+        }
+      }
+    }
+
+    var lastTime = 0;
+    function animate(ts) {
+      var dt = ts - lastTime;
+      lastTime = ts;
+      if (dt > 100) dt = 16; // clamp on first frame / tab resume
+      flickTime += dt * 0.001; // seconds
+
+      for (var i = 0; i < tiles.length; i++) {
+        var tile = tiles[i];
+
+        // ── Mouse ripple ──
+        var dx   = tile.cx - mouseX;
+        var dy   = tile.cy - mouseY;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < MOUSE_R) {
+          var wave = Math.pow(1 - dist / MOUSE_R, LIFT_EXP);
+          if (wave > tile.energy) tile.energy = wave;
+        }
+
+        tile.energy *= (1 - DECAY);
+        if (tile.energy < 0.001) tile.energy = 0;
+
+        // ── Flicker (independent of mouse) ──
+        var flicker = 1 + Math.sin(flickTime * tile.flickSpeed * 2.1 + tile.flickPhase) * tile.flickAmp;
+
+        // ── Combine ──
+        var baseAlpha = tile.alpha * flicker;
+        var lift      = -(tile.energy * LIFT_PX);
+        var bright    = Math.round(tile.energy * 50);
+        var glow      = baseAlpha + tile.energy * GLOW_BOOST;
+        if (glow > 1) glow = 1;
+
+        tile.grp.setAttribute('transform',
+          'translate(' + tile.cx + ',' + (tile.cy + lift) + ')'
+        );
+        tile.poly.setAttribute('fill',
+          'rgba(' +
+            Math.min(255, tile.cr + bright) + ',' +
+            Math.min(255, tile.cg + bright) + ',' +
+            Math.min(255, tile.cb + bright) + ',' +
+            glow.toFixed(3) +
+          ')'
+        );
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    build();
+    requestAnimationFrame(animate);
+
+    var resizeTimer;
+    window.addEventListener('resize', function() {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(build, 200);
+    });
+  </script>
+</body>
+</html>
